@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherVault // Enterprise Capital Management Console</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-base: #060813;
+            --bg-surface: rgba(255, 255, 255, 0.02);
+            --border-glow: rgba(255, 255, 255, 0.06);
+            --primary-glow: #00f2fe;
+            --secondary-glow: #4facfe;
+            --success-neon: #00ff87;
+            --critical-neon: #fe019a;
+            --text-main: #f3f4f6;
+            --text-muted: #6b7280;
+            --sidebar-width: 260px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; }
+
+        /* --- LAYOUT ARCHITECTURE --- */
+        aside {
+            width: var(--sidebar-width);
+            background: rgba(4, 5, 15, 0.6);
+            border-right: 1px solid var(--border-glow);
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .brand-section { display: flex; align-items: center; gap: 12px; font-size: 1.4rem; font-weight: 800; letter-spacing: -1px; }
+        .brand-section i { color: var(--primary-glow); text-shadow: 0 0 15px var(--primary-glow); }
+        .brand-section span { background: linear-gradient(45deg, var(--primary-glow), var(--secondary-glow)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .nav-menu { display: flex; flex-direction: column; gap: 10px; margin-top: 3rem; flex: 1; }
+        .nav-item { display: flex; align-items: center; gap: 15px; padding: 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s; background: transparent; border: none; width: 100%; text-align: left; cursor: pointer; }
+        .nav-item:hover, .nav-item.active { color: #fff; background: var(--bg-surface); border: 1px solid var(--border-glow); }
+        .nav-item.active i { color: var(--primary-glow); }
+
+        .user-profile { display: flex; align-items: center; gap: 12px; padding-top: 1.5rem; border-top: 1px solid var(--border-glow); }
+        .avatar { width: 40px; height: 40px; background: linear-gradient(45deg, var(--primary-glow), var(--critical-neon)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #000; }
+
+        main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+        header {
+            padding: 1.5rem 3rem;
+            border-bottom: 1px solid var(--border-glow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(6, 8, 19, 0.4);
+            backdrop-filter: blur(10px);
+        }
+
+        .view-container { flex: 1; padding: 3rem; overflow-y: auto; display: none; }
+        .view-container.active { display: block; }
+
+        /* --- GLASS COMPONENTS & WIDGETS --- */
+        .glass-card { background: var(--bg-surface); border: 1px solid var(--border-glow); border-radius: 24px; padding: 2rem; backdrop-filter: blur(16px); position: relative; }
+        .hero-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 25px; margin-bottom: 2.5rem; }
+        
+        .metric-title { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; margin-bottom: 8px; }
+        .metric-value { font-size: 2.2rem; font-weight: 800; letter-spacing: -1px; }
+        .metric-delta { font-size: 0.85rem; margin-top: 6px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+
+        .dashboard-split { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; margin-bottom: 2.5rem; }
+        .chart-box { min-height: 350px; }
+
+        /* --- INTERACTIVE FORM ENGINE --- */
+        .form-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 1.5rem; }
+        .input-block { display: flex; flex-direction: column; gap: 8px; }
+        .input-block label { font-size: 0.85rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+        .input-block input, .input-block select { background: rgba(0,0,0,0.4); border: 1px solid var(--border-glow); padding: 14px; border-radius: 12px; color: #fff; font-size: 1rem; outline: none; transition: border 0.3s; }
+        .input-block input:focus, .input-block select:focus { border-color: var(--primary-glow); }
+        
+        .btn-submit { grid-column: span 2; padding: 16px; border: none; border-radius: 12px; background: linear-gradient(45deg, var(--primary-glow), var(--secondary-glow)); color: #000; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 10px; transition: transform 0.2s; }
+        .btn-submit:hover { transform: translateY(-2px); }
+
+        /* --- DATA TABLES / LEDGER --- */
+        .ledger-table { width: 100%; border-collapse: collapse; text-align: left; margin-top: 1.5rem; }
+        .ledger-table th { padding: 15px; color: var(--text-muted); border-bottom: 1px solid var(--border-glow); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+        .ledger-table td { padding: 18px 15px; border-bottom: 1px solid rgba(255,255,255,0.01); font-weight: 600; font-size: 0.95rem; }
+        
+        .badge-type { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-deposit { background: rgba(0, 255, 135, 0.1); color: var(--success-neon); }
+        .badge-withdrawal { background: rgba(254, 1, 154, 0.1); color: var(--critical-neon); }
+
+        .empty-state { text-align: center; color: var(--text-muted); padding: 3rem; font-weight: 500; }
+
+        /* Custom Webkit UI Controllers */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-glow); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div>
+            <div class="brand-section">
+                <i class="fa-solid fa-vault"></i>
+                <div>Aether<span>Vault.</span></div>
+            </div>
+            
+            <div class="nav-menu">
+                <button class="nav-item active" onclick="navigateView('overview-view', this)">
+                    <i class="fa-solid fa-chart-pie"></i> Overview Console
+                </button>
+                <button class="nav-item" onclick="navigateView('ledger-view', this)">
+                    <i class="fa-solid fa-list-check"></i> Capital Ledger
+                </button>
+                <button class="nav-item" onclick="navigateView('terminal-view', this)">
+                    <i class="fa-solid fa-terminal"></i> Transaction Terminal
+                </button>
+            </div>
+        </div>
+
+        <div class="user-profile">
+            <div class="avatar">MC</div>
+            <div>
+                <div style="font-weight: 700; font-size: 0.95rem;">Manimozhi C</div>
+                <div style="color: var(--text-muted); font-size: 0.8rem;">System Administrator</div>
+            </div>
+        </div>
+    </aside>
+
+    <main>
+        <header>
+            <h2 id="view-title-display" style="font-weight: 700;">Dashboard Overview</h2>
+            <div style="font-size: 0.9rem; color: var(--text-muted);" id="live-timestamp"></div>
+        </header>
+
+        <div id="overview-view" class="view-container active">
+            <div class="hero-metric-grid">
+                <div class="glass-card">
+                    <div class="metric-title">Net Asset Liquidity</div>
+                    <div class="metric-value" id="net-balance-val">$0.00</div>
+                    <div class="metric-delta" style="color: var(--success-neon);"><i class="fa-solid fa-arrow-trend-up"></i> System Live Tracking</div>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-title">Aggregate Inflow</div>
+                    <div class="metric-value" style="color: var(--success-neon);" id="total-inflow-val">$0.00</div>
+                    <div class="metric-delta" id="inflow-count">0 Records Processed</div>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-title">Aggregate Outflow</div>
+                    <div class="metric-value" style="color: var(--critical-neon);" id="total-outflow-val">$0.00</div>
+                    <div class="metric-delta" id="outflow-count">0 Records Processed</div>
+                </div>
+            </div>
+
+            <div class="dashboard-split">
+                <div class="glass-card chart-box">
+                    <div class="metric-title" style="margin-bottom: 1rem;">Capital Flow Analytics Vector</div>
+                    <div style="position: relative; height: 280px; width: 100%;">
+                        <canvas id="analyticsChart"></canvas>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-title" style="margin-bottom: 1.5rem;">Allocation Matrix</div>
+                    <div style="position: relative; height: 220px; width: 100%;">
+                        <canvas id="allocationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ledger-view" class="view-container">
+            <div class="glass-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <div class="metric-title">Historical Asset Log Stream</div>
+                    <button class="btn-submit" style="margin:0; padding: 8px 16px; width: auto; font-size: 0.85rem;" onclick="flushVaultStorage()">Flush Database Ledger</button>
+                </div>
+                <table class="ledger-table">
+                    <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Description Anchor</th>
+                            <th>Classification</th>
+                            <th>Asset Allocation</th>
+                            <th>Execution Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledger-rows-hook">
+                        </tbody>
+                </table>
+                <div id="ledger-empty-state" class="empty-state">
+                    <i class="fa-solid fa-folder-open" style="font-size: 2.5rem; margin-bottom: 1rem; display: block; color: var(--border-glow)"></i>
+                    No ledger processes mapped to current secure core session.
+                </div>
+            </div>
+        </div>
+
+        <div id="terminal-view" class="view-container">
+            <div class="glass-card" style="max-width: 800px; margin: 0 auto;">
+                <div class="metric-title">Queue Financial Transaction Matrix</div>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 5px;">Inject raw metrics metadata blocks into memory ledger data nodes securely.</p>
+                
+                <form id="vaultTransactionForm" onsubmit="commitTransactionBlock(event)">
+                    <div class="form-layout">
+                        <div class="input-block">
+                            <label>Transaction Label / Anchor</label>
+                            <input type="text" id="tx-label" placeholder="e.g., Cloud Server Infrastructure Sync" required>
+                        </div>
+                        <div class="input-block">
+                            <label>Asset Classification Category</label>
+                            <select id="tx-category">
+                                <option value="Infrastructure">Infrastructure</option>
+                                <option value="Operational">Operational Expense</option>
+                                <option value="Revenue">Capital Revenue Pool</option>
+                                <option value="Investments">External Asset Funding</option>
+                            </select>
+                        </div>
+                        <div class="input-block">
+                            <label>Transaction Mechanics Flow</label>
+                            <select id="tx-type">
+                                <option value="deposit">Deposit (Inflow Stream)</option>
+                                <option value="withdrawal">Withdrawal (Outflow Action)</option>
+                            </select>
+                        </div>
+                        <div class="input-block">
+                            <label>Financial Quantifier (USD $)</label>
+                            <input type="number" id="tx-amount" placeholder="0.00" step="0.01" min="0.01" required>
+                        </div>
+                        <button type="submit" class="btn-submit">Sign & Authorize Ledger Entry Block</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Central Engine App State Management Tracker
+        let vaultStateEngine = {
+            transactions: [],
+            charts: {
+                analytics: null,
+                allocation: null
+            }
+        };
+
+        // Initialize Application Modules on DOM Activation Template
+        document.addEventListener("DOMContentLoaded", () => {
+            initializeClockEngine();
+            initializeChartArchitectures();
+            pullVaultStorageData();
+            processStateCalculationCore();
+        });
+
+        function initializeClockEngine() {
+            const clockNode = document.getElementById("live-timestamp");
+            const updateClock = () => {
+                const now = new Date();
+                clockNode.innerText = `System Time: ${now.toLocaleDateString()} | ${now.toLocaleTimeString()}`;
+            };
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+
+        // View Routing Controls
+        function navigateView(targetViewId, elementNode) {
+            document.querySelectorAll(".view-container").forEach(view => view.classList.remove("active"));
+            document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
+
+            document.getElementById(targetViewId).classList.add("active");
+            elementNode.classList.add("active");
+
+            const headerTitle = document.getElementById("view-title-display");
+            if(targetViewId === 'overview-view') headerTitle.innerText = "Dashboard Overview Console";
+            if(targetViewId === 'ledger-view') headerTitle.innerText = "Historical Central Ledger Audit";
+            if(targetViewId === 'terminal-view') headerTitle.innerText = "Asset Allocation Transaction Terminal";
+        }
+
+        // Rendering Chart Configurations
+        function initializeChartArchitectures() {
+            const lineCtx = document.getElementById('analyticsChart').getContext('2d');
+            const doughnutCtx = document.getElementById('allocationChart').getContext('2d');
+
+            vaultStateEngine.charts.analytics = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    datasets: [
+                        {
+                            label: 'Liquidity Dynamic Trajectory ($)',
+                            data: [0, 0, 0, 0, 0, 0],
+                            borderColor: '#00f2fe',
+                            borderWidth: 3,
+                            backgroundColor: 'rgba(0, 242, 254, 0.02)',
+                            fill: true,
+                            tension: 0.35
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.02)' }, ticks: { color: '#6b7280' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.02)' }, ticks: { color: '#6b7280' } }
+                    }
+                }
+            });
+
+            vaultStateEngine.charts.allocation = new Chart(doughnutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Infrastructure', 'Operational', 'Revenue', 'Investments'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#bd00ff', '#fe019a', '#00ff87', '#00f2fe'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    cutout: '75%'
+                }
+            });
+        }
+
+        // Mathematical Operations Grid Processor
+        function processStateCalculationCore() {
+            let totalInflow = 0;
+            let totalOutflow = 0;
+            let inflowCount = 0;
+            let outflowCount = 0;
+            let categoriesSplit = { Infrastructure: 0, Operational: 0, Revenue: 0, Investments: 0 };
+
+            vaultStateEngine.transactions.forEach(tx => {
+                const numericalAmount = parseFloat(tx.amount);
+                if(tx.type === 'deposit') {
+                    totalInflow += numericalAmount;
+                    inflowCount++;
+                } else {
+                    totalOutflow += numericalAmount;
+                    outflowCount++;
+                }
+
+                if (categoriesSplit.hasOwnProperty(tx.category)) {
+                    categoriesSplit[tx.category] += numericalAmount;
+                }
+            });
+
+            let calculatedNetBalance = totalInflow - totalOutflow;
+
+            document.getElementById("net-balance-val").innerText = `$${calculatedNetBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById("total-inflow-val").innerText = `$${totalInflow.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById("total-outflow-val").innerText = `$${totalOutflow.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            
+            document.getElementById("inflow-count").innerText = `${inflowCount} Inflow Records Processed`;
+            document.getElementById("outflow-count").innerText = `${outflowCount} Outflow Actions Tracked`;
+
+            const balanceElementNode = document.getElementById("net-balance-val");
+            balanceElementNode.style.color = calculatedNetBalance < 0 ? "var(--critical-neon)" : "var(--text-main)";
+
+            renderLedgerTableDataDOM();
+            updateChartEnginesData(calculatedNetBalance, categoriesSplit);
+        }
+
+        function updateChartEnginesData(currentNet, allocationMatrixData) {
+            if (!vaultStateEngine.charts.analytics || !vaultStateEngine.charts.allocation) return;
+
+            let simulatedTrajectoryPoints = [
+                currentNet * 0.2, 
+                currentNet * 0.4, 
+                currentNet * 0.35, 
+                currentNet * 0.7, 
+                currentNet * 0.85, 
+                currentNet
+            ];
+            
+            vaultStateEngine.charts.analytics.data.datasets[0].data = simulatedTrajectoryPoints;
+            vaultStateEngine.charts.analytics.update();
+
+            let allocationValuesList = [
+                allocationMatrixData.Infrastructure,
+                allocationMatrixData.Operational,
+                allocationMatrixData.Revenue,
+                allocationMatrixData.Investments
+            ];
+
+            vaultStateEngine.charts.allocation.data.datasets[0].data = allocationValuesList;
+            vaultStateEngine.charts.allocation.update();
+        }
+
+        function renderLedgerTableDataDOM() {
+            const tableBodyNode = document.getElementById("ledger-rows-hook");
+            const emptyStateBox = document.getElementById("ledger-empty-state");
+
+            if(vaultStateEngine.transactions.length === 0) {
+                tableBodyNode.innerHTML = "";
+                emptyStateBox.style.display = "block";
+                return;
+            }
+
+            emptyStateBox.style.display = "none";
+            
+            tableBodyNode.innerHTML = vaultStateEngine.transactions.map((tx) => `
+                <tr>
+                    <td style="color: var(--primary-glow); font-family: monospace; font-size:0.85rem;">#${tx.id}</td>
+                    <td>${tx.label} <br><small style="color: var(--text-muted); font-size:0.75rem;">Category: ${tx.category}</small></td>
+                    <td>
+                        <span class="badge-type ${tx.type === 'deposit' ? 'badge-deposit' : 'badge-withdrawal'}">
+                            ${tx.type}
+                        </span>
+                    </td>
+                    <td style="color: ${tx.type === 'deposit' ? 'var(--success-neon)' : 'var(--critical-neon)'}">
+                        ${tx.type === 'deposit' ? '+' : '-'}$${parseFloat(tx.amount).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                    </td>
+                    <td style="color: var(--text-muted); font-size: 0.85rem;">${tx.timestamp}</td>
+                </tr>
+            `).join('');
+        }
+
+        function commitTransactionBlock(eventInstance) {
+            eventInstance.preventDefault();
+
+            const inputLabel = document.getElementById("tx-label").value.trim();
+            const inputCategory = document.getElementById("tx-category").value;
+            const inputType = document.getElementById("tx-type").value;
+            const inputAmount = document.getElementById("tx-amount").value;
+
+            if(!inputLabel || !inputAmount || inputAmount <= 0) {
+                alert("Validation processing exception.");
+                return;
+            }
+
+            const freshBlockNode = {
+                id: Math.floor(100000 + Math.random() * 900000).toString(),
+                label: inputLabel,
+                category: inputCategory,
+                type: inputType,
+                amount: parseFloat(inputAmount),
+                timestamp: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            };
+
+            vaultStateEngine.transactions.unshift(freshBlockNode);
+            persistVaultStorageData();
+            processStateCalculationCore();
+
+            document.getElementById("vaultTransactionForm").reset();
+            const targetNavButtonMock = document.querySelector(".nav-menu button");
+            navigateView('overview-view', targetNavButtonMock);
+        }
+
+        function persistVaultStorageData() {
+            localStorage.setItem("AETHER_VAULT_DATA_LEDGER", JSON.stringify(vaultStateEngine.transactions));
+        }
+
+        function pullVaultStorageData() {
+            const rawStoredJSONData = localStorage.getItem("AETHER_VAULT_DATA_LEDGER");
+            if (rawStoredJSONData) {
+                try {
+                    vaultStateEngine.transactions = JSON.parse(rawStoredJSONData);
+                } catch (corruptionErr) {
+                    console.error("Initialization fault fallback triggered.", corruptionErr);
+                    vaultStateEngine.transactions = [];
+                }
+            } else {
+                vaultStateEngine.transactions = [
+                    { id: "849204", label: "Initial Cloud Infrastructure Sync", category: "Infrastructure", type: "withdrawal", amount: 1250.00, timestamp: "2026-06-20 10:14 AM" },
+                    { id: "920481", label: "SaaS Enterprise Subscription Revenue", category: "Revenue", type: "deposit", amount: 8450.00, timestamp: "2026-06-25 04:32 PM" },
+                    { id: "301948", label: "GPU Clustering Nodes Angel Allocation", category: "Investments", type: "deposit", amount: 15000.00, timestamp: "2026-06-28 09:12 AM" }
+                ];
+                persistVaultStorageData();
+            }
+        }
+
+        function flushVaultStorage() {
+            if(confirm("Confirm destructive storage flush sequence?")) {
+                vaultStateEngine.transactions = [];
+                persistVaultStorageData();
+                processStateCalculationCore();
+            }
+        }
+    </script>
+</body>
+</html>
